@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../api";
 import ToggleButton from "../components/ToggleButton";
 import Button from "../components/Button";
 
@@ -10,10 +10,13 @@ export default function StudentList() {
   useEffect(() => {
     const fetchStudents = async () => {
       const token = localStorage.getItem("token");
-      const res = await axios.get("http://localhost:5000/api/students", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setStudents(res.data);
+      if (!token) return; // don’t call API without token
+      try {
+        const res = await api.get("/students");
+        setStudents(res.data);
+      } catch (err) {
+        console.error(err);
+      }
     };
     fetchStudents();
   }, []);
@@ -23,18 +26,14 @@ export default function StudentList() {
   };
 
   const handleSubmit = async () => {
-    const token = localStorage.getItem("token");
+    // build records array from attendance state
     const records = Object.entries(attendance).map(([studentId, status]) => ({
       studentId,
       status,
     }));
 
     try {
-      await axios.post(
-        "http://localhost:5000/api/attendance",
-        { records, classId: "A" }, // hardcoded classId for now
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.post("/attendance", { records, classId: "A" });
       alert("Attendance submitted!");
     } catch (err) {
       alert(err.response?.data?.message || "Error saving attendance");
@@ -42,30 +41,46 @@ export default function StudentList() {
   };
 
   return (
-    <div>
+    <div className="student-container">
       <h2>Student List</h2>
-      <ul>
-        {students.map((s) => (
-          <li key={s._id}>
-            {s.rollNo} - {s.name}
-            <ToggleButton
-              isActive={attendance[s._id] === "Present"}
-              label="Present"
-              onClick={() => handleToggle(s._id, "Present")}
-              activeColor="green"
-            />
-            <ToggleButton
-              isActive={attendance[s._id] === "Absent"}
-              label="Absent"
-              onClick={() => handleToggle(s._id, "Absent")}
-              activeColor="red"
-            />
-          </li>
-        ))}
-      </ul>
-      <Button color="#007BFF" onClick={handleSubmit}>
+
+      <table className="student-table">
+        <thead>
+          <tr>
+            <th>Roll No</th>
+            <th>Name</th>
+            <th>Attendance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {students.map((s) => (
+            <tr key={s._id}>
+              <td>{s.rollNo}</td>
+              <td>{s.name}</td>
+              <td>
+                <div className="toggle-buttons">
+                  <ToggleButton
+                    isActive={attendance[s._id] === "Present"}
+                    label="Present"
+                    onClick={() => handleToggle(s._id, "Present")}
+                    activeColor="green"
+                  />
+                  <ToggleButton
+                    isActive={attendance[s._id] === "Absent"}
+                    label="Absent"
+                    onClick={() => handleToggle(s._id, "Absent")}
+                    activeColor="red"
+                  />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <button className="submit-btn" onClick={handleSubmit}>
         Submit Attendance
-      </Button>
+      </button>
     </div>
   );
 }
